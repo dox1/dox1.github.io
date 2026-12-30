@@ -1,0 +1,337 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>POCKET</title>
+<style>
+:root{--bg:#efeaff;--ink:#2b1a55;--card:#fff;--acc:#6d3fe0;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#1c1433;--ink:#f1ecff;--card:#2c2150;--acc:#8b62f5;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#1c1433;--ink:#f1ecff;--card:#2c2150;--acc:#8b62f5;color-scheme:dark}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font-family:'Baloo Bhaijaan 2',system-ui,sans-serif}
+canvas{position:fixed;inset:0;z-index:2;pointer-events:none}
+[hidden]{display:none!important}
+input,button{font:inherit;border:2px solid var(--acc);border-radius:14px;padding:8px 12px;background:var(--card);color:inherit;min-width:0}
+button{background:var(--acc);color:#fff}
+.box{position:fixed;left:8px;right:8px;max-width:520px;margin:auto;display:flex;gap:6px}
+#auth{bottom:12px;flex-direction:column}
+#top{top:6px;flex-direction:column}
+#friends{display:flex;gap:6px;overflow-x:auto}
+#friends button{white-space:nowrap;background:var(--card);color:inherit}
+#friends button.on{background:var(--acc);color:#fff}
+#st{position:fixed;top:112px;width:100%;text-align:center;font-weight:800}
+#send{top:46%}#send input{flex:1}
+#log{top:calc(46% + 54px);bottom:8px;flex-direction:column;overflow-y:auto}
+.m{background:var(--card);border-radius:16px;padding:6px 12px;align-self:flex-start;overflow-wrap:anywhere;max-width:80%;flex:none}
+.m.me{align-self:flex-end}.m small{display:block;opacity:.65}
+#st{top:104px;font-size:1.2rem;padding:0 12px;box-sizing:border-box}
+#send{top:auto;bottom:calc(14px + env(safe-area-inset-bottom,0px));flex-wrap:wrap;background:var(--card);border-radius:24px;padding:14px}
+#send label{width:100%;font-weight:800}
+#log{top:150px;bottom:150px;z-index:3;background:var(--bg)}
+#open{position:fixed;z-index:3;top:150px;left:0;right:0;margin:auto;width:max-content}
+#auth{background:var(--card);border-radius:24px;padding:14px}#auth label{font-weight:800}
+#req{top:170px;z-index:3;justify-content:center}
+#st{z-index:3}
+#adm{position:fixed;inset:0;z-index:10;background:var(--bg);overflow-y:auto;padding:12px}
+#adm input{width:100%;box-sizing:border-box;margin:8px 0}#adm .m{display:block;max-width:none;margin:8px 0}#adm button{margin:4px}
+#colors{position:fixed;z-index:3;left:8px;top:32%;display:flex;flex-direction:column;gap:8px}
+#colors button{width:30px;height:30px;padding:0;border-radius:50%;border:2px solid var(--ink)}
+#side{position:fixed;z-index:6;top:0;bottom:0;right:0;width:min(75vw,290px);background:var(--card);padding:12px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;box-shadow:0 0 30px #0006}
+#side #friends{flex-direction:column;overflow:visible}#card{white-space:pre-line;max-width:none}
+#quiz{top:170px;z-index:3;justify-content:center}
+</style></head><body>
+<form id="auth" class="box" novalidate><label id="al"></label><input id="au" autocomplete="off"><input id="ap" type="password" placeholder="كلمة المرور" hidden><button id="ab"></button><button type="button" id="sw"></button></form>
+<div id="req" class="box" hidden><button id="yes">أقبل 💜</button><button id="no">ليس الآن</button></div>
+<aside id="side" hidden><button id="close">✕ إغلاق</button><button id="me">👤 ملفي الشخصي</button><div id="card" class="m" hidden></div><h3>أصدقائي</h3><div id="friends"></div><button id="out">خروج</button></aside>
+<div id="quiz" class="box" hidden><button id="q1"></button><button id="q2"></button></div>
+<div id="colors"></div>
+<div id="adm" hidden></div>
+<div id="top" class="box" hidden><form id="add" style="display:flex;gap:6px"><button type="button" id="menu">☰</button><input id="fe" placeholder="ابحث باسم المستخدم" style="flex:1"><button>طلب صداقة</button></form></div>
+<div id="st">POCKET ينتظرك</div>
+<button id="open" hidden>💌 افتح الرسالة</button>
+<form id="send" class="box" hidden><label for="in">رسالتك</label><input id="in" placeholder="اكتب رسالتك" maxlength="500" autocomplete="off"><button type="button" id="gift">🎁</button><button id="b">إرسال</button><button type="button" id="hist">📜</button></form>
+<div id="log" class="box" hidden></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-auth-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-database-compat.js"></script>
+<script>
+const T=THREE,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),R=Math.random;
+const ren=new T.WebGLRenderer({antialias:true,alpha:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));document.body.append(ren.domElement);
+const sc=new T.Scene(),cam=new T.PerspectiveCamera(42,1,.1,50);cam.position.set(0,3,10);cam.lookAt(0,1,0);
+sc.add(new T.HemisphereLight(0xffffff,0x6a4a9a,.85));const dl=new T.DirectionalLight(0xffffff,.55);dl.position.set(3,6,5);sc.add(dl);
+const mat=c=>new T.MeshLambertMaterial({color:c}),P=mat(0xa75fd8),PL=mat(0xb06ae0),D=mat(0x22103f),W=mat(0xffffff),PK=mat(0xd9c4f2),PD=mat(0x9450c4);
+const ball=(p,m,r,x,y,z,sx=1,sy=1,sz=1)=>{const o=new T.Mesh(new T.SphereGeometry(r,24,18),m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);p.add(o);return o};
+const grp=(p,x=0,y=0,z=0)=>{const g=new T.Group();g.position.set(x,y,z);p.add(g);return g};
+function fur(p,r,sx,sy,n,face){const g=new T.ConeGeometry(.014,.09,3);g.translate(0,.03,0);const m=(n*=4,new T.InstancedMesh(g,P,n)),o=new T.Object3D();
+ for(let i=0;i<n;i++){const y=1-2*(i+.5)/n,a=i*2.39996,q=Math.sqrt(1-y*y),d=V(Math.cos(a)*q,y,Math.sin(a)*q);
+  o.position.set(d.x*r*sx,d.y*r*sy,d.z*r);const nr=V(d.x/sx,d.y/sy,d.z).normalize().add(V(0,-.45,0)).normalize();o.quaternion.setFromUnitVectors(V(0,1,0),nr);
+  o.scale.setScalar(face&&d.z>0&&(Math.hypot(Math.abs(d.x*r)-.25,d.y*r*sy-.25)<.21||Math.hypot(d.x*r,d.y*r*sy+.07)<.15)?0:.7+R()*.6);o.updateMatrix();m.setMatrixAt(i,o.matrix)}p.add(m)}
+const pet=grp(sc);const spin=grp(pet,0,1.1),body=grp(spin,0,-1.1);
+ball(body,P,.75,0,1.15,0,1,1.08,1);fur(grp(body,0,1.15),.75,1,1.08,2600,true);
+fur(grp(body,0,.85),.75,1.1,.85,1500,true);ball(body,P,.75,0,.85,0,1.1,.85,1);
+const eyes=[-1,1].map(o=>{const e=grp(body,o*.26,1.4,.74);ball(e,PK,.19,0,0,0,1,1.08,.55);const p=ball(e,D,.14,-o*.02,0,.08,1,1.05,.55);ball(p,W,.04,-.05,.055,.13);return{e,p}});
+const brows=[-1,1].map(o=>{const m=ball(body,D,.1,o*.26,1.66,.78,1.6,.25,.3);m.rotation.z=o*.45;m.visible=false;return m});
+const open=ball(body,D,.14,0,1.08,.84,1,1,.3);
+const arc=new T.Mesh(new T.TorusGeometry(.12,.025,8,20,Math.PI),D);arc.position.set(0,1.13,.88);body.add(arc);
+const pocket=grp(body,0,.64,.8);ball(pocket,P,.24,0,0,0,1.2,.8,.2);ball(pocket,PD,.2,0,.15,.04,1.2,.07,.2);
+const legs=[-1,1].map(s=>{const h=grp(body,s*.32,.55);ball(h,P,.16,0,-.18,0,1,1.5,1);ball(h,P,.23,0,-.38,.08,1.1,.8,1.3);fur(grp(h,0,-.38),.22,1.15,.8,300);return h});
+const arms=[-1,1].map(s=>{const sh=grp(body,s*.68,1.15,.15),limb=new T.Mesh(new T.CylinderGeometry(.2,.22,1,12),P),hand=grp(sh);sh.add(limb);ball(hand,P,.2,0,0,0);fur(hand,.19,1,1,350);
+ const fg=[-1,0,1].map(i=>ball(hand,PL,.08,i*.09,-.13,.03,1,1.4,1));return{s,sh,limb,hand,fg,cur:V(s*.95,.7,.2),to:null,grip:0}});
+
+const S={mood:'happy',laugh:0,walk:null,face:0,bend:0,jump:0,roll:0,wave:0,joy:0,busy:false,next:2};
+let t=0,last=performance.now(),timers=[],card=null,look={x:0,y:0};
+const wait=s=>new Promise(r=>timers.push([t+s,r]));
+const on=(key,d)=>{S[key]=1;wait(d).then(()=>S[key]=0)};
+const walk=(x,z)=>new Promise(r=>{if(S.walk)S.walk.r();S.walk={x,z,r}});
+const laugh=(s=1.3)=>S.laugh=t+s,jump=()=>{if(!S.jump)S.jump=.001};
+const q=new T.Quaternion(),down=V(0,-1,0);
+function tick(now){const dt=Math.min((now-last)/1000,.05);last=now;t+=dt;const k=s=>1-Math.exp(-s*dt);
+ timers=timers.filter(a=>a[0]>t||(a[1](),false));
+ let sp=0;if(S.walk){const dx=S.walk.x-pet.position.x,dz=S.walk.z-pet.position.z,d=Math.hypot(dx,dz);
+  if(d<.04){S.walk.r();S.walk=null}else{sp=Math.min(d*2.5+.25,d>2?2.8:1.7)*(S.fast?2.6:1);const m=Math.min(d,sp*dt);pet.position.x+=dx/d*m;pet.position.z+=dz/d*m;S.face=Math.atan2(dx,dz)*.7}}
+ else if(!S.busy)S.face=look.x*.3;
+ if((S.hide||S.wig&&!S.busy)&&!S.walk)S.face=Math.PI;
+ pet.rotation.y+=(S.face-pet.rotation.y)*k(7);
+ S.ph=(S.ph||0)+dt*sp*6;const st=Math.min(sp,1),ha=t<S.laugh;
+ if(S.jump){S.jump+=dt*1.7;if(S.jump>=1)S.jump=0}
+ if(S.roll){S.roll+=dt*.9;if(S.roll>=1)S.roll=0}
+ const jh=Math.sin(S.jump*Math.PI);
+ body.position.y=-1.1+Math.abs(Math.sin(S.ph))*.12*st+jh*.8+Math.sin(t*2.3)*.02+(ha?Math.abs(Math.sin(t*18))*.05:0)-S.bend*.2-(S.sit?.32:0);
+ spin.rotation.z=S.roll?(S.roll*S.roll*(3-2*S.roll))*Math.PI*2:Math.sin(S.ph)*.09*st+Math.sin(t*(S.joy?7:1.4))*(S.joy?.14:.025);
+ body.rotation.x+=(S.bend*.3+(S.mood=='sad'?.15:0)-body.rotation.x)*k(6);
+ body.scale.y=1+jh*.06+Math.sin(t*2.3)*.012;
+ body.scale.x=body.scale.z=1+(S.puff?Math.abs(Math.sin(t*5))*.18:0);
+ if(S.tw){S.tw+=dt*.8;if(S.tw>=1)S.tw=0}
+ spin.rotation.y=(S.tw||0)*Math.PI*2;
+ if(S.wig)spin.rotation.z=Math.sin(t*14)*.18;
+ if(S.behind)spin.rotation.z=Math.sin(t*3)*.07;
+ legs.forEach((l,i)=>l.rotation.x+=((Math.sin(S.ph+i*Math.PI)*.8*st+(S.kick==i?Math.sin(t*9)*.6-.4:0)+(S.sit?-1.4:0))-l.rotation.x)*k(14));
+ brows.forEach(m=>m.visible=!!S.angry);P.color.setHex(tint);if(S.angry)P.color.lerp(mad,.35);
+ if(S.angry){spin.rotation.z=Math.sin(t*22)*.04;legs[0].rotation.x=-Math.max(0,Math.sin(t*9))*.7}
+ pet.updateMatrixWorld(true);
+ arms.forEach((a,i)=>{let g=V(a.s*.98,.65+Math.sin(t*2+i*2)*.04,.2+Math.sin(S.ph+(1-i)*Math.PI)*.45*st);
+  if(S.mood=='sad')g.set(a.s*.6,.55,.5);
+  if(S.joy)g.set(a.s*1.15,2+Math.sin(t*12+i)*.2,.2);
+  if(S.wave&&i==1)g.set(1.05+Math.sin(t*11)*.12,1.45,.3);
+  if(S.clap)g.set(a.s*(.12+Math.abs(Math.sin(t*9))*.3),.95,1);
+  if(S.behind)g.set(a.s*.2,.75,-.85);
+  if(S.angry)g.set(-a.s*.22,.92+i*.1,1);
+  const cover=S.secret&&i==0;
+  if(cover)g.set(0,1.4,1.12);
+  a.hand.scale.set(cover?2.5:1,cover?1.4:1,1);
+  if(a.to)g=body.worldToLocal(a.to());
+  a.cur.lerp(g,k(9));const d=a.cur.clone().sub(a.sh.position),n=d.length();a.sh.quaternion.setFromUnitVectors(down,d.normalize());
+  a.limb.scale.y=n;a.limb.position.y=-n/2;a.hand.position.y=-n;
+  a.fg.forEach((f,j)=>f.position.set((j-1)*(.09+(1-a.grip)*(a.to?.06:0)),-.13+a.grip*.06,.03+a.grip*.12))});
+ if(card&&card.parent!==sc){pet.updateMatrixWorld(true);card.parent.getWorldQuaternion(q);card.quaternion.copy(q.invert())}
+ const blink=(t%3.7<.12)||(t%8.3<.1);
+ S.hide=!S.busy&&document.activeElement?.type=='password';
+ eyes.forEach((o,i)=>{o.e.scale.y+=((S.hide||S.secret||S.wink&&i==0?.08:blink?.08:ha?.3:S.mood=='sad'?.7:1)-o.e.scale.y)*k(25);o.p.position.x+=(look.x*.05-o.p.position.x)*k(8);o.p.position.y+=(look.y*.04-o.p.position.y)*k(8)});
+ open.visible=ha||!!S.joy;open.scale.y=.75+Math.sin(t*18)*.2;arc.visible=!open.visible;arc.rotation.z=S.mood=='sad'?0:Math.PI;
+
+ if(!S.busy&&!S.hide&&!S.walk&&!S.away&&!S.angry&&t>S.next)idle();
+ ren.render(sc,cam);requestAnimationFrame(tick)}
+let prev;
+function idle(){S.next=t+2.5+R()*3;const acts={
+ behind:()=>{on('behind',3);wait(1).then(()=>on('wink',.5))},
+ wink:()=>on('wink',.6),
+ twirl:()=>S.tw=.001,
+ wiggle:()=>on('wig',2.2),
+ puff:()=>on('puff',1.8),
+ sit:()=>{on('sit',2.4);wait(.5).then(()=>laugh(1))},
+ wander:()=>walk((R()-.5)*1.6,R()*1.8-.8),jump,
+ wave:()=>{S.wave=1;wait(1.8).then(()=>S.wave=0)},
+ roll:()=>S.roll=.001,
+ kick:()=>{S.kick=R()<.5?0:1;wait(1.5).then(()=>S.kick=null)},
+ clap:()=>{S.clap=1;wait(1.4).then(()=>S.clap=0)},
+ sway:()=>{S.joy=0;laugh(.8)},
+ look:()=>{look={x:-1,y:0};wait(.8).then(()=>look={x:1,y:.3});wait(1.7).then(()=>look={x:0,y:0})}};
+ const n=Object.keys(acts).filter(x=>x!=prev);prev=n[R()*n.length|0];acts[prev]()}
+
+
+// ضع إعدادات مشروعك هنا. إن بقيت فارغة يعمل التطبيق في وضع تجريبي.
+const CONFIG={
+  apiKey:"AIzaSyA-wdEpnn3KPXuofUseM7RJaq3FsmYufmA",
+  authDomain:"math-tequenique.firebaseapp.com",
+  databaseURL:"https://math-tequenique-default-rtdb.firebaseio.com",
+  projectId:"math-tequenique",
+  storageBucket:"math-tequenique.firebasestorage.app",
+  messagingSenderId:"899071088762",
+  appId:"1:899071088762:web:2be384ecb34a64b3e583c3"
+};
+const $=id=>document.getElementById(id),inp=$('in'),say=s=>$('st').textContent=s;
+let me,cur,friends={},chats={},online={},api,chain=Promise.resolve();
+const run=fn=>chain=chain.then(fn).catch(e=>{console.error(e);S.busy=false});
+const cid=f=>[me,f].sort().join('_');
+
+const hex=u=>[...new TextEncoder().encode(u)].map(b=>b.toString(16).padStart(2,'0')).join('')+'@pocket.app';
+
+function demo(){let msgs=[];const emit=()=>api.cb('demo',msgs.map(m=>({...m}))),sami=()=>{friend('demo','سامي');online.demo=true;draw()};
+ return{cb(){},async profile(){return this.p},taken:async u=>u=='sami',
+  async signup(u,last,phone){this.p={name:u+' '+last,username:u,phone};me='me';enter();setTimeout(()=>run(()=>asked('l','ليلى')),15000)},async login(){throw Error('الدخول يحتاج إعداد Firebase')},logout(){location.reload()},
+  start(){},
+  find:async u=>u=='sami'?{uid:'demo',name:'سامي'}:null,
+  async request(){setTimeout(sami,6000)},
+  async answer(id,ok){if(ok){friend(id,'ليلى');draw()}},
+  watch(f,cb){if(f=='demo'){this.cb=cb;emit()}},
+  async send(f,text){msgs.push({id:''+Date.now(),from:me,to:f,text,status:'read'});emit();if(f=='demo')setTimeout(()=>{msgs.push({id:'r'+Date.now(),from:f,to:me,text:'وصلتني رسالتك! 💜',status:'sent'});emit()},45000)},
+  mark(f,id,status){const m=msgs.find(m=>m.id==id);if(m)m.status=status;emit()}}}
+
+function real(){firebase.initializeApp(CONFIG);const A=firebase.auth(),F=firebase.firestore(),D=firebase.database();
+ const col=f=>F.collection('chats').doc(cid(f)).collection('messages'),user=id=>F.doc('users/'+id);
+ let signing=false,mine={};
+ async function admin(){const box=$('adm');box.hidden=false;box.textContent='جارٍ التحميل…';
+  const all=(await F.collection('users').get()).docs;
+  const rows=await Promise.all(all.map(async d=>({id:d.id,...d.data(),phone:(await user(d.id).collection('private').doc('info').get()).data()?.phone||''})));
+  box.textContent='';el('button','إغلاق',box).onclick=()=>box.hidden=true;el('button','تحديث',box).onclick=admin;
+  el('h2',`المستخدمون: ${rows.length} — المتصلون الآن: ${rows.filter(x=>online[x.id]).length}`,box);
+  const q=el('input','',box);q.placeholder='بحث';const list=el('div','',box);
+  const show=()=>{list.textContent='';rows.filter(x=>(x.name+x.username+x.phone).includes(q.value)).sort((a,b)=>!!online[b.id]-!!online[a.id]).forEach(x=>{
+   const c=el('div','',list,'m');el('b',(online[x.id]?'🟢 ':'⚪ ')+x.name,c);el('small',`@${x.username} | ${x.phone}`,c);
+   const act=(label,fn)=>el('button',label,c).onclick=()=>fn().then(admin).catch(e=>alert(e.code||e.message));
+   act('تعديل',()=>edit(x));act('حذف',()=>remove(x))})};q.oninput=show;show()}
+ async function edit(x){const name=prompt('الاسم',x.name),phone=prompt('الهاتف',x.phone);if(!name||phone===null)return;
+  const fr=await user(x.id).collection('friends').get(),b=F.batch();b.update(user(x.id),{name});b.set(user(x.id).collection('private').doc('info'),{phone});
+  b.set(F.doc('usernames/'+x.username),{uid:x.id,name});fr.forEach(f=>b.set(user(f.id).collection('friends').doc(x.id),{name}));await b.commit()}
+ async function remove(x){if(x.id==me)throw Error('لا يمكنك حذف حسابك');if(!confirm('حذف '+x.name+' نهائياً؟'))return;
+  const fr=await user(x.id).collection('friends').get(),rq=await user(x.id).collection('requests').get(),b=F.batch();
+  b.set(F.doc('banned/'+x.id),{at:Date.now(),username:x.username});fr.forEach(f=>{b.delete(f.ref);b.delete(user(f.id).collection('friends').doc(x.id))});rq.forEach(f=>b.delete(f.ref));
+  b.delete(user(x.id).collection('private').doc('info'));b.delete(F.doc('usernames/'+x.username));b.delete(user(x.id));await b.commit()}
+ async function live(u){me=u.uid;
+  if((await F.doc('banned/'+me).get()).exists){await A.signOut();me=null;say('هذا الحساب محذوف');return}
+  F.doc('admins/'+me).get().then(d=>{if(!d.exists)return;const t=el('button','⚙️ التحكم',$('add'));t.type='button';t.onclick=()=>admin().catch(e=>say(e.code));t.click()});
+  user(me).get().then(d=>mine=d.data());enter();
+  D.ref('.info/connected').on('value',s=>{if(s.val()){const r=D.ref('status/'+me);r.onDisconnect().remove();r.set(true)}});
+  D.ref('status').on('value',s=>{online=s.val()||{};draw()});
+  let first=true;user(me).collection('friends').onSnapshot(s=>{s.docChanges().forEach(c=>{if(c.type!='added')return;friend(c.doc.id,c.doc.data().name);if(!first)run(async()=>{say(c.doc.data().name+' صار صديقك! 🎉');jump();laugh()})});first=false;draw()});
+  const seen=new Set();user(me).collection('requests').onSnapshot(s=>s.forEach(d=>{if(!seen.has(d.id)){seen.add(d.id);run(()=>asked(d.id,d.data().name))}}))}
+ A.onAuthStateChanged(u=>{if(u&&!signing&&!me)live(u)});
+ return{start(){},
+  async profile(){return{...(await user(me).get()).data(),phone:(await user(me).collection('private').doc('info').get()).data()?.phone}},
+  taken:async u=>(await F.doc('usernames/'+u).get()).exists,
+  async signup(u,last,phone,pw){signing=true;try{const{user:x}=await A.createUserWithEmailAndPassword(hex(u),pw),name=u+' '+last;
+    try{const b=F.batch();b.set(F.doc('usernames/'+u),{uid:x.uid,name});b.set(user(x.uid),{name,username:u});b.set(F.doc(`users/${x.uid}/private/info`),{phone});await b.commit()}catch(e){await x.delete();throw e}
+    live(x)}finally{signing=false}},
+  login:(u,pw)=>A.signInWithEmailAndPassword(hex(u),pw),
+  logout:()=>A.signOut().then(()=>location.reload()),
+  async find(u){const d=await F.doc('usernames/'+u).get();return d.exists?d.data():null},
+  request:id=>F.doc(`users/${id}/requests/${me}`).set({name:mine.name}),
+  async answer(id,ok,name){const b=F.batch();if(ok){b.set(F.doc(`users/${me}/friends/${id}`),{name});b.set(F.doc(`users/${id}/friends/${me}`),{name:mine.name})}b.delete(F.doc(`users/${me}/requests/${id}`));await b.commit()},
+  watch(f,cb){col(f).orderBy('at').limitToLast(100).onSnapshot(s=>cb(f,s.docs.map(d=>({id:d.id,...d.data()}))),e=>say(e.code))},
+  send:(f,text)=>col(f).add({from:me,to:f,text,at:Date.now(),status:'sent'}),
+  mark:(f,id,status)=>col(f).doc(id).update({status})}}
+
+function enter(){$('auth').hidden=true;['top','send'].forEach(i=>$(i).hidden=false);say('لنبحث عن أصدقاء! اكتب اسم مستخدم صديقك في الأعلى');fit()}
+function friend(id,name){if(friends[id])return;friends[id]=name;cur=cur||id;const seen=new Set();
+ api.watch(id,(f,list)=>{chats[f]=list;for(const m of list)if(m.to==me&&m.status!='read'&&!seen.has(m.id)){seen.add(m.id);
+   if(m.status=='sent')api.mark(f,m.id,'delivered');
+   if(document.hidden&&window.Notification?.permission=='granted')new Notification('POCKET: رسالة من '+friends[f]);
+   run(()=>receive(f))}draw()});draw()}
+function el(tag,text,parent,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;parent.append(e);return e}
+function draw(){$('friends').textContent='';for(const id in friends){const n=(chats[id]||[]).filter(m=>m.to==me&&m.status!='read').length;
+  el('button',(online[id]?'🟢 ':'⚪ ')+'🟣 '+friends[id]+(n?` (${n})`:''),$('friends'),id==cur?'on':'').onclick=()=>{cur=id;draw()}}
+ $('log').textContent='';for(const m of[...(chats[cur]||[])].reverse()){const mine=m.from==me,d=el('div','',$('log'),'m'+(mine?' me':''));
+  if(!mine&&m.status!='read')el('button','💌 افتح الرسالة',d).onclick=()=>{api.mark(cur,m.id,'read');laugh();jump()};
+  else el('span',m.text,d);
+  if(mine)el('small',{sent:'أنا في الطريق',delivered:'وصلت إلى صديقك',read:'تمت القراءة ✓✓'}[m.status],d)}}
+
+const ray=new T.Raycaster();
+function fit(){const w=innerWidth,h=innerHeight;ren.setSize(w,h);cam.aspect=w/h;cam.clearViewOffset();cam.updateProjectionMatrix();cam.updateMatrixWorld();
+ const y=(1-V(0,0,1.8).project(cam).y)*h/2,box=$($('send').hidden?'auth':'send').getBoundingClientRect().top;cam.setViewOffset(w,h,0,y-box,w,h)}
+function textCard(s){const c=document.createElement('canvas');c.width=384;c.height=192;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,384,192);x.strokeStyle='#6d3fe0';x.lineWidth=14;x.strokeRect(7,7,370,178);
+ x.fillStyle='#2b1a55';x.font='800 48px sans-serif';x.direction='rtl';x.textAlign='center';x.fillText(s.length>18?s.slice(0,17)+'…':s,192,110,350);
+ const m=new T.Mesh(new T.PlaneGeometry(.8,.4),new T.MeshBasicMaterial({map:new T.CanvasTexture(c),side:2,depthTest:false,transparent:true}));m.renderOrder=5;m.position.y=-.1;return m}
+const hand=arms[1],inPocket=()=>hand.to=()=>pocket.localToWorld(V(.05,.05,.2)),hold=()=>hand.to=()=>pet.localToWorld(V(.6,1.3,1.2));
+function drop(){hand.hand.remove(card);card=null;hand.grip=0}
+function take(s){card=textCard(s);hand.hand.add(card);hand.grip=1}
+
+async function pocketIt(){S.face=-.35;hand.to=()=>pocket.localToWorld(V(.05,.45,.25));await wait(.6);
+ hand.to=()=>pocket.localToWorld(V(0,.08,.1));for(let i=0;i<8;i++){await wait(.06);card.scale.setScalar(1-i*.12)}drop();
+ for(let i=0;i<2;i++){hand.to=()=>pocket.localToWorld(V(.1,0,.4));await wait(.2);hand.to=()=>pocket.localToWorld(V(.1,0,.15));await wait(.2)}
+ hand.to=null;S.face=0}
+let tint=0xa75fd8;const mad=new T.Color(0x9a1030);
+function paint(c){tint=c;P.color.setHex(c);PL.color.setHex(c);PD.color.setHex(c).multiplyScalar(.82);try{localStorage.color=c}catch(e){}}
+const WAIT=25; // ثوانٍ قبل أن يعود غاضباً
+let trips=0;
+async function complain(f,n){if(n!=trips||!S.away)return;S.busy=true;S.away=false;S.mood='happy';await walk(0,1.2);S.face=0;S.angry=true;
+ say('هممف! '+friends[f]+' لم يردّ بعد! 😤');S.busy=false;S.hurry=true;entertain(f,n)}
+let tired=0,lastTrip=0;
+async function rest(){const lines=['انتظر قليلاً… لقد تعبت 😮‍💨','رجلاي صغيرتان! دعني ألتقط أنفاسي','ذهاب وإياب، ذهاب وإياب… أحتاج إجازة! 🥵'];
+ await walk(0,.8);S.face=0;say(lines[Math.random()*lines.length|0]);S.sit=1;laugh(2.5);await wait(1.5);
+ hand.to=()=>pet.localToWorld(V(.25+Math.sin(t*7)*.3,1.5,1.05));await wait(1.8);hand.to=null;
+ S.puff=1;say('هوووف…');await wait(1.4);S.puff=0;S.sit=0;say('حسناً، من أجلك فقط! 💜');jump();await wait(.9);tired=1}
+const hush=()=>$('quiz').hidden=true;
+async function entertain(f,n){const live=()=>n==trips;await wait(6);if(!live())return;S.angry=false;jump();say('لن أبقى غاضباً. لنتسلَّ حتى يرد '+friends[f]+'!');
+ const items=[['هل تريد أن أحدّثك عن نفسي؟','أكيد!','أعرفك 😄','أنا POCKET، وُلدت داخل جيب، وأحب القفز وحمل الرسائل!','تظن ذلك؟ لدي أسرار في جيبي!'],
+ 'سرّ صغير: أغمض عينيّ عند كلمة المرور لأنني مهذّب جداً 🙈',
+ ['ماذا تحب أكثر؟','النهار ☀️','الليل 🌙','أنا أيضاً! الشمس تنفش فروي','الليل هادئ… وأنا أشخر بلطف'],
+ 'موهبتي؟ أنفخ نفسي كالبالون. شاهد!',
+ ['كيف كان يومك؟','جميل','متعب','يسعدني ذلك! لنحتفل','تعالَ نسترح معاً، أنا خبير في التعب']];
+ for(const x of items){await wait(5);if(!live())return;
+  if(typeof x=='string'){say(x);x.includes('بالون')?on('puff',2):on('wink',.8);continue}
+  say(x[0]);$('q1').textContent=x[1];$('q2').textContent=x[2];$('quiz').hidden=false;
+  const a=await Promise.race([new Promise(res=>{$('q1').onclick=()=>res(3);$('q2').onclick=()=>res(4)}),wait(15)]);
+  if(!live())return;hush();if(a){say(x[a]);laugh();jump()}}}
+async function deliver(f,text){const hurry=S.angry||S.hurry;S.angry=S.hurry=false;hush();const n=++trips;S.busy=true;
+ tired=Math.max(0,tired-(t-lastTrip)/40)+1;lastTrip=t;
+ if(tired>=3.5||tired>=2.5&&Math.random()<.5)await rest();
+ if(hurry){S.fast=true;say('قادم قادم! هاتها بسرعة 🏃💨');jump();S.tw=.001;await wait(.6);await walk(1.2,1);await walk(-1.1,1.6);S.roll=.001;await wait(1.1)}
+ S.laugh=0;S.mood=/وداع|مع السلامة/.test(text)?'sad':'happy';look={x:0,y:-1};
+ const r=inp.getBoundingClientRect();ray.setFromCamera(new T.Vector2((r.left+r.width/2)/innerWidth*2-1,1-(r.top+r.height/2)/innerHeight*2),cam);
+ const hit=ray.ray.intersectPlane(new T.Plane(V(0,0,1),-2.5),V());
+ await walk(Math.max(-1,Math.min(1,hit.x-.7)),1.8);S.face=0;S.bend=1;hand.to=()=>hit.clone();await wait(.7);
+ take(text);card.scale.setScalar(.5);inp.value='';await wait(.35);card.scale.setScalar(1);
+ S.bend=0;hold();look={x:.7,y:.2};await wait(1.4);look={x:0,y:-1};await pocketIt();say('الرسالة في جيبي');await wait(.6);
+ api.send(f,text).catch(e=>{say('لم تُرسل: '+e.message);inp.value=text});
+ say(hurry?'سأركض هذه المرة! 💨':'أنا في الطريق…');look={x:0,y:0};S.away=true;await walk(0,-12);S.fast=false;S.busy=false;
+ wait(WAIT).then(()=>run(()=>complain(f,n)))}
+async function receive(f){trips++;hush();S.hurry=S.angry=false;S.busy=true;S.away=false;S.mood='happy';say('رسالة من '+friends[f]+'!');await walk(0,1);S.face=0;jump();await wait(.7);
+ inPocket();await wait(.6);take('💌');hold();laugh();await wait(2);$('open').hidden=false;
+ $('open').onclick=()=>{const list=(chats[f]||[]).filter(m=>m.to==me&&m.status!='read');say(list.map(m=>m.text).join(' | ')||'قرأتها');list.forEach(m=>api.mark(f,m.id,'read'));$('open').hidden=true};
+ await wait(1);drop();hand.to=null;S.busy=false;S.next=t+3}
+$('send').onsubmit=e=>{e.preventDefault();const text=inp.value.trim(),f=cur;if(!text||!f||S.busy)return;inp.blur();$('open').hidden=true;
+ if(S.away){api.send(f,text).catch(e=>say(e.message));inp.value='';say('أرسلتها، وأنا ما زلت في الطريق');return}window.Notification?.requestPermission();run(()=>deliver(f,text))};
+$('gift').onclick=()=>{inp.value='🎁 '+inp.value;inp.focus()};
+async function grab(el,text,secret){S.busy=true;S.secret=secret;S.face=0;const r=el.getBoundingClientRect();
+ ray.setFromCamera(new T.Vector2((r.left+r.width/2)/innerWidth*2-1,1-(r.top+r.height/2)/innerHeight*2),cam);
+ const hit=ray.ray.intersectPlane(new T.Plane(V(0,0,1),-2.5),V());
+ await walk(Math.max(-1,Math.min(1,hit.x-.7)),1.8);S.face=0;S.bend=1;hand.to=()=>hit.clone();await wait(.7);
+ take(text);el.value='';await wait(.3);S.bend=0;hold();await wait(.8);await pocketIt();S.secret=false}
+const STEPS=['اختر اسم المستخدم','ما لقبك؟','ما رقم هاتفك؟','اختر كلمة مرور (6 أحرف على الأقل)'];
+let step=0,data=[],login=false;try{login=!!localStorage.pocket}catch(e){}
+const au=$('au'),ap=$('ap'),valid=u=>/^[a-z0-9_\u0621-\u064a]{3,16}$/.test(u);
+function authUI(){$('al').textContent=login?'أهلاً بعودتك':STEPS[step];au.type=!login&&step==3?'password':step==2&&!login?'tel':'text';au.placeholder=login?'اسم المستخدم':'';ap.hidden=!login;
+ $('ab').textContent=login?'دخول':'التالي';$('sw').textContent=login?'حساب جديد':'لدي حساب';fit()}
+const remember=()=>{try{localStorage.pocket=1}catch(e){}};
+$('sw').onclick=()=>{if(S.busy)return;login=!login;step=0;data=[];au.value='';authUI()};
+$('auth').onsubmit=async e=>{e.preventDefault();if(S.busy)return;let v=au.value.trim();
+ try{if(login){await api.login(v.toLowerCase(),ap.value);remember();return}
+  if(step==0){v=v.toLowerCase();if(!valid(v))return say('من 3 إلى 16: حروف أو أرقام أو _ دون مسافات');if(await api.taken(v))return say('هذا الاسم محجوز، جرّب غيره')}
+  if(!v||step==2&&!/^\+?\d{8,15}$/.test(v)||step==3&&v.length<6)return say('تأكد مما كتبت');
+  au.blur();data[step]=v;await run(async()=>{await grab(au,step==3?'••••••':v,step==3);await walk(0,0);S.busy=false});
+  if(step<3){step++;authUI();return}
+  say('أنشئ حسابك…');await api.signup(...data);data=[];remember();laugh();jump()
+ }catch(x){say(x.code=='auth/email-already-in-use'?'اسم المستخدم محجوز':x.code?({'auth/operation-not-allowed':'فعّل Email/Password في Authentication','auth/configuration-not-found':'فعّل Authentication في Firebase','permission-denied':'انشر قواعد Firestore','auth/operation-not-supported-in-this-environment':'افتح التطبيق من رابط https لا من ملف','auth/network-request-failed':'تحقق من الإنترنت','auth/invalid-credential':'الاسم أو كلمة المرور خطأ','unavailable':'تعذّر الوصول إلى Firebase. افتح التطبيق في Chrome لا في المعاينة'}[x.code]||'تعذّر')+' ('+x.code+')':x.message);if(!login){step=0;data=[];authUI()}}};
+async function comeBack(){if(S.away){S.away=false;await walk(0,0)}}
+$('add').onsubmit=async e=>{e.preventDefault();if(S.busy)return;const u=$('fe').value.trim().toLowerCase();if(!valid(u))return say('اكتب اسم مستخدم صحيحاً');
+ try{const x=await api.find(u);if(!x)return say('لم أجده، تأكد من الاسم');if(x.uid==me)return say('هذا أنت!');if(friends[x.uid])return say('هو صديقك بالفعل');
+  run(async()=>{S.busy=true;S.angry=false;trips++;hush();await comeBack();await grab($('fe'),'طلب صداقة');say('سأوصل طلبك إلى '+x.name);S.away=true;await walk(0,-12);
+   await api.request(x.uid);await wait(1.5);await comeBack();say('أوصلت طلبك، ننتظر رده');S.busy=false})}catch(x){say(x.message)}};
+async function asked(id,name){trips++;hush();S.angry=false;S.busy=true;await comeBack();await walk(0,1);S.face=0;inPocket();await wait(.6);take('طلب صداقة');hold();
+ say('لديك طلب صداقة من '+name+'!');await wait(2);drop();hand.to=null;say('هيا وافق! الأصدقاء يجعلون يومك أجمل');S.clap=1;jump();$('req').hidden=false;
+ const press=()=>new Promise(r=>{$('yes').onclick=()=>r(true);$('no').onclick=()=>r(false)});
+ let ok=await press();if(!ok){S.clap=0;S.mood='sad';say('متأكد؟ القرار لك 🥺');ok=await press()}
+ $('req').hidden=true;S.clap=0;S.mood='happy';await api.answer(id,ok,name).catch(e=>say(e.message));
+ say(ok?'رائع! صرتما صديقين':'حسناً، لا بأس');if(ok){jump();laugh()}S.busy=false;S.next=t+3}
+$('menu').onclick=()=>$('side').hidden=false;$('close').onclick=$('friends').onclick=()=>$('side').hidden=true;
+$('me').onclick=async()=>{const c=$('card');if(!c.hidden)return c.hidden=true;c.hidden=false;c.textContent='…';
+ try{const p=await api.profile();c.textContent=`${p.name}\n@${p.username}\nالهاتف: ${p.phone||'—'}\nالأصدقاء: ${Object.keys(friends).length}`}catch(e){c.textContent='تعذّر تحميل الملف'}};
+$('out').onclick=()=>api.logout();
+$('hist').onclick=()=>$('log').hidden=!$('log').hidden;
+addEventListener('pointerdown',e=>{if(S.busy||S.away||e.target.closest('form,button,#log,#top,#side'))return;laugh();R()<.5?jump():S.roll=.001});
+(function fade(){ren.domElement.style.opacity=Math.max(0,Math.min(1,1+pet.position.z/10));requestAnimationFrame(fade)})();
+for(const[name,c]of[['بنفسجي',0xa75fd8],['وردي',0xf277b8],['أزرق',0x4f8fe8],['أحمر',0xe0484f],['برتقالي',0xf58b32],['أبيض',0xf4f1fa]]){
+ const d=el('button','',$('colors'));d.type='button';d.title=name;d.setAttribute('aria-label',name);d.style.background='#'+c.toString(16).padStart(6,'0');d.onclick=()=>{paint(c);laugh();jump()}}
+let saved;try{saved=+localStorage.color}catch(e){}paint(saved||0xa75fd8);
+api=CONFIG.apiKey?real():demo();api.start();
+authUI();pet.position.z=-12;walk(0,0).then(()=>{if(!me)say(login?'اشتقت إليك! سجّل دخولك':'مرحباً! أنا POCKET، لنتعارف')});
+fit();addEventListener('resize',fit);requestAnimationFrame(tick);
+</script></body></html>
